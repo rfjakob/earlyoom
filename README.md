@@ -122,6 +122,12 @@ sudo dnf install earlyoom
 sudo systemctl enable --now earlyoom
 ```
 
+For openSUSE, there's an [openSUSE package](https://software.opensuse.org/package/earlyoom):
+```bash
+sudo zypper install earlyoom
+sudo systemctl enable --now earlyoom
+```
+
 For Arch Linux, there's an [Arch Linux package](https://archlinux.org/packages/extra/x86_64/earlyoom/):
 ```bash
 sudo pacman -S earlyoom
