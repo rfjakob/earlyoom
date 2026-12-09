@@ -405,6 +405,16 @@ out_close:
     return res;
 }
 
+// A zombie main thread (state Z) shows rss=0 in /proc/PID/stat while its other
+// threads may still hold memory, so its rss is unknown. A live process can
+// read rss=0 too (tiny processes; the per-CPU RSS counters behind
+// /proc/PID/stat are approximate): that is a real, small rss.
+// state is 0 for the not-yet-set initial victim.
+static bool rss_unknown(const procinfo_t* p)
+{
+    return p->stat.rss == 0 && (p->stat.state == 'Z' || p->stat.state == 0);
+}
+
 // is_larger finds out if the process with pid `cur->pid` uses more memory
 // than our current `victim`.
 // In the process, it fills the `cur` structure. It does so lazily, meaning
@@ -487,10 +497,13 @@ bool is_larger(const poll_loop_args_t* args, const meminfo_t* m, const procinfo_
 
     // find process with the largest rss
     if (args->sort_by_rss) {
-        // Case 1: neither victim nor cur have rss=0 (zombie main thread).
-        // This is the usual case. Look at stat.rss for that, VmRSSkiB
-        // carries the --prefer/--avoid adjustment and can be anything.
-        if (cur->stat.rss > 0 && victim->stat.rss > 0) {
+        // Case 1: neither victim nor cur is a zombie main thread.
+        // This is the usual case. A live process with rss=0 must not switch the
+        // comparison to oom_score: if it became the interim victim, only
+        // processes with a higher oom_score could replace it, and the real
+        // memory hog would never be picked. VmRSSkiB carries the
+        // --prefer/--avoid adjustment and can be anything.
+        if (!rss_unknown(cur) && !rss_unknown(victim)) {
             if (cur->VmRSSkiB < victim->VmRSSkiB) {
                 return false;
             }
@@ -498,9 +511,9 @@ bool is_larger(const poll_loop_args_t* args, const meminfo_t* m, const procinfo_
                 return false;
             }
         }
-        // Case 2: one (or both) have rss=0 (zombie main thread)
+        // Case 2: one (or both) is a zombie main thread, rss unknown
         else {
-            if (cur->stat.rss == 0) {
+            if (rss_unknown(cur)) {
                 // only print the warning when the zombie is first seen, i.e. as "cur"
                 get_comm(cur->pid, cur->name, sizeof(cur->name));
                 warn("%s: pid %d \"%s\": rss=0 but oom_score=%d. Zombie main thread? Using oom_score for this process.\n",
