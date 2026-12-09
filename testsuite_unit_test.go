@@ -389,6 +389,11 @@ func Test_is_larger_by_rss_avoid(t *testing.T) {
 	defer procdir_path("/proc")
 
 	args := poll_loop_args_t_with_avoid(true, "^avoidme$")
+	for _, p := range procs {
+		if !is_larger_than_initial(&args, p) {
+			t.Errorf("pid %d: lost against the initial victim", p.pid)
+		}
+	}
 	permute_is_larger_args(t, &args, procs)
 }
 
