@@ -348,16 +348,14 @@ func Test_is_larger_by_rss(t *testing.T) {
 	permute_is_larger(t, true, procs)
 }
 
-// --avoid takes 3 GiB off VmRSSkiB, which makes it negative for anything
-// smaller than that and exactly zero for a 3 GiB process. Both used to
-// send the comparison down the zombie path, where an avoided process
-// with a high oom_score could beat a big one
-// A live tiny process can read rss=0 in /proc/PID/stat (approximate per-CPU
-// RSS counters). It must not switch the walk to oom_score: with the fallback,
-// the 0-rss process with the higher oom_score beat the 1 GiB one.
+// A live process can read rss=0 in /proc/PID/stat (the RSS counters behind it
+// are approximate). It must not switch the walk to oom_score like a zombie
+// main thread does: on master, the 0-rss process with the higher oom_score
+// beat the 1 GiB one.
 func Test_is_larger_by_rss_tiny_live(t *testing.T) {
 	procs := []mockProcProcess{
 		// smallest
+		{pid: 110, oom_score: 500, VmRSSkiB: 0, num_threads: 2, state: "Z"}, // zombie main thread
 		{pid: 101, oom_score: 800, VmRSSkiB: 0, state: "S"},
 		{pid: 102, oom_score: 801, VmRSSkiB: 512 * 1024},
 		{pid: 100, oom_score: 700, VmRSSkiB: 1024 * 1024},
@@ -371,6 +369,10 @@ func Test_is_larger_by_rss_tiny_live(t *testing.T) {
 	permute_is_larger(t, true, procs)
 }
 
+// --avoid takes 3 GiB off VmRSSkiB, which makes it negative for anything
+// smaller than that and exactly zero for a 3 GiB process. Both used to
+// send the comparison down the zombie path, where an avoided process
+// with a high oom_score could beat a big one
 // (https://github.com/rfjakob/earlyoom/issues/377).
 func Test_is_larger_by_rss_avoid(t *testing.T) {
 	procs := []mockProcProcess{

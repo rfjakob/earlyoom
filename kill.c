@@ -407,8 +407,9 @@ out_close:
 
 // A zombie main thread (state Z) shows rss=0 in /proc/PID/stat while its other
 // threads may still hold memory, so its rss is unknown. A live process can
-// read rss=0 too (tiny processes; the per-CPU RSS counters behind
-// /proc/PID/stat are approximate): that is a real, small rss.
+// read rss=0 too: the RSS counters behind /proc/PID/stat are approximate
+// (per-CPU since Linux 6.2, a per-task cache before), so a small process can
+// show 0. That is a real, small rss.
 // state is 0 for the not-yet-set initial victim.
 static bool rss_unknown(const procinfo_t* p)
 {
