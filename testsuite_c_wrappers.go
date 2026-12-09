@@ -165,3 +165,18 @@ func parse_proc_pid_stat(pid int) (res bool, out C.pid_stat_t) {
 func trigger_kernel_oom_killer(args C.poll_loop_args_t) int {
 	return int(C.trigger_kernel_oom(&args))
 }
+
+// is_larger_than_initial compares cur against the not-yet-set victim that
+// find_largest_process() starts with (empty_procinfo).
+func is_larger_than_initial(args *C.poll_loop_args_t, cur mockProcProcess) bool {
+	none := C.procinfo_t{
+		pid:           C.PROCINFO_FIELD_NOT_SET,
+		uid:           C.PROCINFO_FIELD_NOT_SET,
+		oom_score:     C.PROCINFO_FIELD_NOT_SET,
+		oom_score_adj: C.PROCINFO_FIELD_NOT_SET,
+		VmRSSkiB:      C.PROCINFO_FIELD_NOT_SET,
+	}
+	m := C.meminfo_t{MemTotalKiB: 10485760}
+	cCur := cur.toProcinfo_t()
+	return bool(C.is_larger(args, &m, &none, &cCur))
+}

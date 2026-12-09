@@ -318,7 +318,7 @@ func Test_is_larger(t *testing.T) {
 		{pid: 101, oom_score: 100, VmRSSkiB: 1238},
 		{pid: 102, oom_score: 101, VmRSSkiB: 4},
 		{pid: 103, oom_score: 102, VmRSSkiB: 4},
-		{pid: 104, oom_score: 103, VmRSSkiB: 0, num_threads: 2}, // zombie main thread
+		{pid: 104, oom_score: 103, VmRSSkiB: 0, num_threads: 2, state: "Z"}, // zombie main thread
 		// largest
 	}
 
@@ -336,8 +336,29 @@ func Test_is_larger_by_rss(t *testing.T) {
 		{pid: 101, oom_score: 100, VmRSSkiB: 8},
 		{pid: 102, oom_score: 101, VmRSSkiB: 8},
 		{pid: 103, oom_score: 99, VmRSSkiB: 12},
-		{pid: 104, oom_score: 102, VmRSSkiB: 0, num_threads: 2}, // zombie main thread
+		{pid: 104, oom_score: 102, VmRSSkiB: 0, num_threads: 2, state: "Z"}, // zombie main thread
 		{pid: 105, oom_score: 102, VmRSSkiB: 12},
+		// largest
+	}
+
+	mockProc(t, procs)
+	defer procdir_path("/proc")
+	t.Logf("procdir_path=%q", procdir_path(""))
+
+	permute_is_larger(t, true, procs)
+}
+
+// A live process can read rss=0 in /proc/PID/stat (the RSS counters behind it
+// are approximate). It must not switch the walk to oom_score like a zombie
+// main thread does: on master, the 0-rss process with the higher oom_score
+// beat the 1 GiB one.
+func Test_is_larger_by_rss_tiny_live(t *testing.T) {
+	procs := []mockProcProcess{
+		// smallest
+		{pid: 110, oom_score: 500, VmRSSkiB: 0, num_threads: 2, state: "Z"}, // zombie main thread
+		{pid: 101, oom_score: 800, VmRSSkiB: 0, state: "S"},
+		{pid: 102, oom_score: 801, VmRSSkiB: 512 * 1024},
+		{pid: 100, oom_score: 700, VmRSSkiB: 1024 * 1024},
 		// largest
 	}
 
@@ -368,6 +389,11 @@ func Test_is_larger_by_rss_avoid(t *testing.T) {
 	defer procdir_path("/proc")
 
 	args := poll_loop_args_t_with_avoid(true, "^avoidme$")
+	for _, p := range procs {
+		if !is_larger_than_initial(&args, p) {
+			t.Errorf("pid %d: lost against the initial victim", p.pid)
+		}
+	}
 	permute_is_larger_args(t, &args, procs)
 }
 
