@@ -5,6 +5,7 @@
 
 #include <errno.h>
 #include <getopt.h>
+#include <limits.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -245,7 +246,9 @@ int main(int argc, char* argv[])
             have_M = 1;
             break;
         case 'S':
-            tuple = parse_term_kill_tuple(optarg, m.SwapTotalKiB * 100 / 99);
+            // Without swap there is no upper limit to check against (-S is
+            // ignored below), but still reject invalid values.
+            tuple = parse_term_kill_tuple(optarg, m.SwapTotalKiB > 0 ? m.SwapTotalKiB * 100 / 99 : LLONG_MAX);
             if (strlen(tuple.err)) {
                 fatal(16, "-S: %s", tuple.err);
             }
